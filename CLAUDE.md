@@ -16,14 +16,31 @@ python3 -m venv .venv && source .venv/bin/activate && pip install -e .
 python -m todoist_helper
 
 # Quick import check
-.venv/bin/python3 -c "from todoist_helper.processor import process_task"
+.venv/bin/python3 -c "from todoist_helper.services.task_processor import TaskProcessor"
 ```
 
 No test suite exists yet.
 
 ## Architecture
 
-**Data flow:** Todoist API ←polling→ Poller → Claude Agent SDK (with MCP tools + WebSearch/WebFetch) → updates task description/comments via Todoist API.
+Layered architecture with clear separation of concerns:
+
+```
+src/todoist_helper/
+├── __main__.py              # Entry point — wires dependencies
+├── config.py                # Configuration (split by concern)
+├── models.py                # Domain models
+├── prompts.py               # System prompt builder
+├── tools.py                 # MCP tools for Claude
+├── clients/                 # Layer 1: External dependency wrappers
+│   ├── todoist_client.py    # Todoist API wrapper (retry/backoff)
+│   └── claude_client.py     # Claude Agent SDK wrapper (timeout/logging/permissions)
+└── services/                # Layer 2: Business logic
+    ├── task_processor.py    # Task processing orchestration
+    └── poller.py            # Polling loop & state machine
+```
+
+**Data flow:** Todoist API ←polling→ Poller → TaskProcessor → ClaudeClient (with MCP tools) → updates task via TodoistClient.
 
 **State machine** — task state is tracked entirely via Todoist labels:
 ```
@@ -32,21 +49,21 @@ No test suite exists yet.
                      → @ai-error
 ```
 
-**Key modules:**
+**Layers:**
 
-- `__main__.py` — entry point, wires config → TodoistClient → MCP server → Poller, sets up signal handlers
-- `poller.py` — async polling loop with interruptible sleep; fetches tasks by label, dispatches to processor, manages label transitions
-- `processor.py` — builds `ClaudeAgentOptions` with system prompt and MCP server, runs `ClaudeSDKClient` in streaming mode. Uses `can_use_tool` callback for per-tool permission control (no `bypassPermissions`)
-- `tools.py` — 5 MCP tools exposed to Claude via `@tool` + `create_sdk_mcp_server`. TodoistClient is captured via closure
-- `prompts.py` — builds Russian system prompt with task-type rules and marketplace list from config
-- `todoist_client.py` — sync wrapper over `todoist-api-python` with retry/backoff for 429/5xx
-- `config.py` — loads `.env` (secrets) + `config.yaml` (behavior) into dataclasses
-
-**Tool permission model:** `ALLOWED_TOOLS` set in `processor.py` defines exactly which tools Claude can use. The `_can_use_tool` async callback grants/denies each tool call. Currently allowed: WebSearch, WebFetch, and 5 `mcp__todoist__*` tools.
-
-**Claude comments identification:** API comments go under the token owner's name. AI comments are distinguished by `[AI]` prefix in content.
+- **`clients/`** — thin wrappers around external SDKs. `TodoistClient` adds retry/backoff over `todoist-api-python`. `ClaudeClient` wraps `ClaudeSDKClient` with timeout handling, message logging, and permission callback factory.
+- **`services/`** — business logic. `TaskProcessor` builds prompts, manages tool permissions (from config), runs Claude, extracts signals. `Poller` runs the async polling loop, manages label transitions, handles timeouts.
+- **`tools.py`** — 5 MCP tools exposed to Claude via `@tool` + `create_sdk_mcp_server`
+- **`prompts.py`** — builds Russian system prompt using config values
+- **`config.py`** — loads `.env` (secrets) + `config.yaml` (behavior) into typed dataclasses
 
 ## Configuration
 
 - `.env` — `TODOIST_API_TOKEN` (required)
-- `config.yaml` — polling intervals, label names, Claude model, max_turns, marketplace URLs
+- `config.yaml` — split into sections:
+  - `polling` — intervals, processing timeout
+  - `labels` — Todoist label names for state machine
+  - `claude` — model, max_turns, message timeout
+  - `tools` — allowed built-in tools, todoist tool names, tool prefix
+  - `output` — AI comment prefix, results header, language
+  - `marketplaces` — marketplace names and search URL templates

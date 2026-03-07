@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from claude_agent_sdk import tool, create_sdk_mcp_server
 
 if TYPE_CHECKING:
-    from todoist_helper.todoist_client import TodoistClient
+    from todoist_helper.clients.todoist_client import TodoistClient
 
 logger = logging.getLogger(__name__)
 

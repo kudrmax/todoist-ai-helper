@@ -3,23 +3,23 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from typing import TYPE_CHECKING
 
-from todoist_helper.config import Config
 from todoist_helper.models import ProcessingState, TaskContext
-from todoist_helper.processor import continue_task, process_task
-from todoist_helper.todoist_client import TodoistClient
+
+if TYPE_CHECKING:
+    from todoist_helper.clients.todoist_client import TodoistClient
+    from todoist_helper.config import Config
+    from todoist_helper.services.task_processor import TaskProcessor
 
 logger = logging.getLogger(__name__)
 
-PROCESSING_TIMEOUT_SECONDS = 15 * 60  # 15 minutes
-AI_COMMENT_PREFIX = "[AI]"
-
 
 class Poller:
-    def __init__(self, config: Config, client: TodoistClient, mcp_server) -> None:
+    def __init__(self, config: Config, client: TodoistClient, processor: TaskProcessor) -> None:
         self._config = config
         self._client = client
-        self._mcp_server = mcp_server
+        self._processor = processor
         self._task_contexts: dict[str, TaskContext] = {}
         self._running = False
 
@@ -54,20 +54,16 @@ class Poller:
     async def _poll_cycle(self) -> None:
         labels = self._config.labels
 
-        # Fetch tasks with any of the relevant labels
         trigger_tasks = self._fetch_tasks(labels.trigger)
         waiting_tasks = self._fetch_tasks(labels.waiting)
         processing_tasks = self._fetch_tasks(labels.processing)
 
-        # Handle new tasks
         for task in trigger_tasks:
             await self._handle_new_task(task)
 
-        # Handle tasks waiting for user reply
         for task in waiting_tasks:
             await self._handle_waiting_task(task)
 
-        # Handle stale processing tasks (timeout)
         for task in processing_tasks:
             self._handle_stale_processing(task)
 
@@ -83,7 +79,6 @@ class Poller:
         task_id = task.id
         logger.info("New task found: %s (%s)", task.content, task_id)
 
-        # Transition: trigger -> processing
         try:
             self._client.set_task_label(task_id, labels.trigger, labels.processing)
         except Exception:
@@ -94,7 +89,7 @@ class Poller:
         self._task_contexts[task_id] = ctx
 
         try:
-            result = await process_task(task, self._config, self._mcp_server)
+            result = await self._processor.process_task(task)
             self._apply_result(task_id, result)
         except Exception:
             logger.exception("Error processing task %s", task_id)
@@ -103,6 +98,7 @@ class Poller:
     async def _handle_waiting_task(self, task) -> None:
         labels = self._config.labels
         task_id = task.id
+        ai_prefix = self._config.output.ai_comment_prefix
 
         try:
             comments = self._client.get_task_comments(task_id)
@@ -110,18 +106,16 @@ class Poller:
             logger.exception("Failed to fetch comments for task %s", task_id)
             return
 
-        # Find the last AI comment
         last_ai_idx = -1
         for i, c in enumerate(comments):
-            if c.content.startswith(AI_COMMENT_PREFIX):
+            if c.content.startswith(ai_prefix):
                 last_ai_idx = i
 
-        # Check if there are user comments after the last AI comment
         if last_ai_idx == -1:
             return
 
         user_replied = any(
-            not c.content.startswith(AI_COMMENT_PREFIX)
+            not c.content.startswith(ai_prefix)
             for c in comments[last_ai_idx + 1:]
         )
 
@@ -130,7 +124,6 @@ class Poller:
 
         logger.info("User replied to task %s, continuing processing", task_id)
 
-        # Transition: waiting -> processing
         try:
             self._client.set_task_label(task_id, labels.waiting, labels.processing)
         except Exception:
@@ -143,7 +136,7 @@ class Poller:
         self._task_contexts[task_id] = ctx
 
         try:
-            result = await continue_task(task, comments, self._config, self._mcp_server)
+            result = await self._processor.continue_task(task, comments)
             self._apply_result(task_id, result)
         except Exception:
             logger.exception("Error continuing task %s", task_id)
@@ -154,7 +147,8 @@ class Poller:
         ctx = self._task_contexts.get(task_id)
         if ctx and ctx.processing_started_at:
             elapsed = time.time() - ctx.processing_started_at
-            if elapsed > PROCESSING_TIMEOUT_SECONDS:
+            timeout = self._config.polling.processing_timeout_seconds
+            if elapsed > timeout:
                 logger.warning("Task %s timed out after %.0fs", task_id, elapsed)
                 self._set_error(task_id, "Processing timed out")
 
@@ -179,8 +173,9 @@ class Poller:
 
     def _set_error(self, task_id: str, message: str) -> None:
         labels = self._config.labels
+        ai_prefix = self._config.output.ai_comment_prefix
         try:
-            self._client.add_task_comment(task_id, f"{AI_COMMENT_PREFIX} Error: {message}")
+            self._client.add_task_comment(task_id, f"{ai_prefix} Error: {message}")
             self._client.set_task_label(task_id, labels.processing, labels.error)
         except Exception:
             logger.exception("Failed to set error state for task %s", task_id)

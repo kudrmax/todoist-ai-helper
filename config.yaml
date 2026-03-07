@@ -1,6 +1,7 @@
 polling:
   interval_seconds: 30
   error_retry_seconds: 60
+  processing_timeout_seconds: 900
 
 labels:
   trigger: "ai"
@@ -12,6 +13,24 @@ labels:
 claude:
   model: "claude-sonnet-4-6"
   max_turns: 25
+  message_timeout_seconds: 120
+
+tools:
+  allowed_builtin:
+    - "WebSearch"
+    - "WebFetch"
+  todoist_tools:
+    - "update_task_description"
+    - "add_task_comment"
+    - "get_task_comments"
+    - "get_task_details"
+    - "signal_completion"
+  tool_prefix: "mcp__todoist__"
+
+output:
+  ai_comment_prefix: "[AI]"
+  results_header: "## Результаты AI-обработки"
+  language: "ru"
 
 marketplaces:
   - name: "Ozon"

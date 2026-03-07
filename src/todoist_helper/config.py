@@ -13,6 +13,7 @@ from dotenv import load_dotenv
 class PollingConfig:
     interval_seconds: int = 30
     error_retry_seconds: int = 60
+    processing_timeout_seconds: int = 900
 
 
 @dataclass
@@ -32,6 +33,26 @@ class ClaudeConfig:
 
 
 @dataclass
+class ToolsConfig:
+    allowed_builtin: list[str] = field(default_factory=lambda: ["WebSearch", "WebFetch"])
+    todoist_tools: list[str] = field(default_factory=lambda: [
+        "update_task_description",
+        "add_task_comment",
+        "get_task_comments",
+        "get_task_details",
+        "signal_completion",
+    ])
+    tool_prefix: str = "mcp__todoist__"
+
+
+@dataclass
+class OutputConfig:
+    ai_comment_prefix: str = "[AI]"
+    results_header: str = "## Результаты AI-обработки"
+    language: str = "ru"
+
+
+@dataclass
 class Marketplace:
     name: str
     search_url: str
@@ -43,6 +64,8 @@ class Config:
     polling: PollingConfig = field(default_factory=PollingConfig)
     labels: LabelsConfig = field(default_factory=LabelsConfig)
     claude: ClaudeConfig = field(default_factory=ClaudeConfig)
+    tools: ToolsConfig = field(default_factory=ToolsConfig)
+    output: OutputConfig = field(default_factory=OutputConfig)
     marketplaces: list[Marketplace] = field(default_factory=list)
 
 
@@ -67,6 +90,7 @@ def load_config(config_path: str | Path | None = None) -> Config:
     polling = PollingConfig(
         interval_seconds=polling_raw.get("interval_seconds", 30),
         error_retry_seconds=polling_raw.get("error_retry_seconds", 60),
+        processing_timeout_seconds=polling_raw.get("processing_timeout_seconds", 900),
     )
 
     labels_raw = raw.get("labels", {})
@@ -85,6 +109,26 @@ def load_config(config_path: str | Path | None = None) -> Config:
         message_timeout_seconds=claude_raw.get("message_timeout_seconds", 120),
     )
 
+    tools_raw = raw.get("tools", {})
+    tools = ToolsConfig(
+        allowed_builtin=tools_raw.get("allowed_builtin", ["WebSearch", "WebFetch"]),
+        todoist_tools=tools_raw.get("todoist_tools", [
+            "update_task_description",
+            "add_task_comment",
+            "get_task_comments",
+            "get_task_details",
+            "signal_completion",
+        ]),
+        tool_prefix=tools_raw.get("tool_prefix", "mcp__todoist__"),
+    )
+
+    output_raw = raw.get("output", {})
+    output = OutputConfig(
+        ai_comment_prefix=output_raw.get("ai_comment_prefix", "[AI]"),
+        results_header=output_raw.get("results_header", "## Результаты AI-обработки"),
+        language=output_raw.get("language", "ru"),
+    )
+
     marketplaces = [
         Marketplace(name=m["name"], search_url=m["search_url"])
         for m in raw.get("marketplaces", [])
@@ -95,5 +139,7 @@ def load_config(config_path: str | Path | None = None) -> Config:
         polling=polling,
         labels=labels,
         claude=claude,
+        tools=tools,
+        output=output,
         marketplaces=marketplaces,
     )
