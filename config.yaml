@@ -1,0 +1,22 @@
+polling:
+  interval_seconds: 30
+  error_retry_seconds: 60
+
+labels:
+  trigger: "ai"
+  processing: "ai-processing"
+  waiting: "ai-waiting"
+  done: "ai-done"
+  error: "ai-error"
+
+claude:
+  model: "claude-sonnet-4-6"
+  max_turns: 25
+
+marketplaces:
+  - name: "Ozon"
+    search_url: "https://www.ozon.ru/search/?text={query}"
+  - name: "Wildberries"
+    search_url: "https://www.wildberries.ru/catalog/0/search.aspx?search={query}"
+  - name: "Яндекс Маркет"
+    search_url: "https://market.yandex.ru/search?text={query}"

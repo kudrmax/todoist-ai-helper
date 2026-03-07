@@ -1,0 +1,99 @@
+from __future__ import annotations
+
+import os
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+from dotenv import load_dotenv
+
+
+@dataclass
+class PollingConfig:
+    interval_seconds: int = 30
+    error_retry_seconds: int = 60
+
+
+@dataclass
+class LabelsConfig:
+    trigger: str = "ai"
+    processing: str = "ai-processing"
+    waiting: str = "ai-waiting"
+    done: str = "ai-done"
+    error: str = "ai-error"
+
+
+@dataclass
+class ClaudeConfig:
+    model: str = "claude-sonnet-4-6"
+    max_turns: int = 25
+    message_timeout_seconds: int = 120
+
+
+@dataclass
+class Marketplace:
+    name: str
+    search_url: str
+
+
+@dataclass
+class Config:
+    todoist_api_token: str
+    polling: PollingConfig = field(default_factory=PollingConfig)
+    labels: LabelsConfig = field(default_factory=LabelsConfig)
+    claude: ClaudeConfig = field(default_factory=ClaudeConfig)
+    marketplaces: list[Marketplace] = field(default_factory=list)
+
+
+def load_config(config_path: str | Path | None = None) -> Config:
+    load_dotenv()
+
+    token = os.getenv("TODOIST_API_TOKEN")
+    if not token:
+        print("TODOIST_API_TOKEN not set in environment or .env file", file=sys.stderr)
+        sys.exit(1)
+
+    if config_path is None:
+        config_path = Path("config.yaml")
+
+    raw: dict = {}
+    config_file = Path(config_path)
+    if config_file.exists():
+        with open(config_file) as f:
+            raw = yaml.safe_load(f) or {}
+
+    polling_raw = raw.get("polling", {})
+    polling = PollingConfig(
+        interval_seconds=polling_raw.get("interval_seconds", 30),
+        error_retry_seconds=polling_raw.get("error_retry_seconds", 60),
+    )
+
+    labels_raw = raw.get("labels", {})
+    labels = LabelsConfig(
+        trigger=labels_raw.get("trigger", "ai"),
+        processing=labels_raw.get("processing", "ai-processing"),
+        waiting=labels_raw.get("waiting", "ai-waiting"),
+        done=labels_raw.get("done", "ai-done"),
+        error=labels_raw.get("error", "ai-error"),
+    )
+
+    claude_raw = raw.get("claude", {})
+    claude = ClaudeConfig(
+        model=claude_raw.get("model", "claude-sonnet-4-6"),
+        max_turns=claude_raw.get("max_turns", 25),
+        message_timeout_seconds=claude_raw.get("message_timeout_seconds", 120),
+    )
+
+    marketplaces = [
+        Marketplace(name=m["name"], search_url=m["search_url"])
+        for m in raw.get("marketplaces", [])
+    ]
+
+    return Config(
+        todoist_api_token=token,
+        polling=polling,
+        labels=labels,
+        claude=claude,
+        marketplaces=marketplaces,
+    )

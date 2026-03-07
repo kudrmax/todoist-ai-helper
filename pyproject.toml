@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "todoist-helper"
+version = "0.1.0"
+description = "AI assistant for preprocessing Todoist tasks using Claude Agent SDK"
+requires-python = ">=3.10"
+dependencies = [
+    "todoist-api-python>=3.1.0,<4",
+    "claude-agent-sdk",
+    "pyyaml>=6.0",
+    "python-dotenv>=1.0",
+]
+
+[project.scripts]
+todoist-helper = "todoist_helper.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

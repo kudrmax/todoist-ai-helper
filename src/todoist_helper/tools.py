@@ -1,0 +1,99 @@
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING
+
+from claude_agent_sdk import tool, create_sdk_mcp_server
+
+if TYPE_CHECKING:
+    from todoist_helper.todoist_client import TodoistClient
+
+logger = logging.getLogger(__name__)
+
+
+def create_tools_server(client: TodoistClient):
+    """Create an in-process MCP server with Todoist tools."""
+
+    @tool(
+        "update_task_description",
+        "Update the description of a Todoist task. Use this to save research results, drafts, or any processed information.",
+        {"task_id": str, "description": str},
+    )
+    async def update_task_description(args: dict) -> dict:
+        task_id = args["task_id"]
+        description = args["description"]
+        logger.info("Updating description for task %s", task_id)
+        client.update_task_description(task_id, description)
+        return {"content": [{"type": "text", "text": "Description updated successfully."}]}
+
+    @tool(
+        "add_task_comment",
+        "Add a comment to a Todoist task. Use prefix [AI] for your comments. Use this to ask clarifying questions to the user.",
+        {"task_id": str, "content": str},
+    )
+    async def add_task_comment(args: dict) -> dict:
+        task_id = args["task_id"]
+        content = args["content"]
+        logger.info("Adding comment to task %s", task_id)
+        comment = client.add_task_comment(task_id, content)
+        return {"content": [{"type": "text", "text": f"Comment added (id: {comment.id})."}]}
+
+    @tool(
+        "get_task_comments",
+        "Get all comments on a Todoist task. Use this to read conversation history and user replies.",
+        {"task_id": str},
+    )
+    async def get_task_comments(args: dict) -> dict:
+        task_id = args["task_id"]
+        comments = client.get_task_comments(task_id)
+        if not comments:
+            return {"content": [{"type": "text", "text": "No comments found."}]}
+        lines = []
+        for c in comments:
+            lines.append(f"[{c.id}] {c.posted_at}: {c.content}")
+        return {"content": [{"type": "text", "text": "\n".join(lines)}]}
+
+    @tool(
+        "get_task_details",
+        "Get full details of a Todoist task including title, description, labels, priority, and due date.",
+        {"task_id": str},
+    )
+    async def get_task_details(args: dict) -> dict:
+        task_id = args["task_id"]
+        task = client.get_task(task_id)
+        info = (
+            f"Title: {task.content}\n"
+            f"Description: {task.description or '(empty)'}\n"
+            f"Labels: {', '.join(task.labels)}\n"
+            f"Priority: {task.priority}\n"
+            f"Due: {task.due.string if task.due else '(none)'}"
+        )
+        return {"content": [{"type": "text", "text": info}]}
+
+    @tool(
+        "signal_completion",
+        "Signal that task processing is complete. Status must be 'done' or 'waiting_for_reply'. "
+        "Call this EXACTLY ONCE at the end of processing.",
+        {"task_id": str, "status": str},
+    )
+    async def signal_completion(args: dict) -> dict:
+        task_id = args["task_id"]
+        status = args["status"]
+        if status not in ("done", "waiting_for_reply"):
+            return {"content": [{"type": "text", "text": f"Invalid status: {status}. Use 'done' or 'waiting_for_reply'."}]}
+        logger.info("Task %s signalled: %s", task_id, status)
+        return {"content": [{"type": "text", "text": f"Completion signal received: {status}"}]}
+
+    server = create_sdk_mcp_server(
+        name="todoist-tools",
+        version="1.0.0",
+        tools=[
+            update_task_description,
+            add_task_comment,
+            get_task_comments,
+            get_task_details,
+            signal_completion,
+        ],
+    )
+
+    return server
