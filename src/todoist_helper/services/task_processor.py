@@ -44,7 +44,7 @@ class TaskProcessor:
             result.append(f"{tools_cfg.tool_prefix}{name}")
         return result
 
-    async def process_task(self, task: Any) -> ProcessingState:
+    async def process_task(self, task: Any, rename: bool = False) -> ProcessingState:
         """Process a new task."""
         prompt = (
             f"Обработай задачу из Todoist.\n"
@@ -52,10 +52,12 @@ class TaskProcessor:
             f"Название: {task.content}\n"
             f"Описание: {task.description or ''}\n"
         )
-        logger.info("Processing task %s: %s", task.id, task.content)
+        if rename:
+            prompt += "\n" + self._build_rename_instruction(task.content)
+        logger.info("Processing task %s: %s (rename=%s)", task.id, task.content, rename)
         return await self._run(prompt, task.id)
 
-    async def continue_task(self, task: Any, comments: list) -> ProcessingState:
+    async def continue_task(self, task: Any, comments: list, rename: bool = False) -> ProcessingState:
         """Continue processing a task after user reply."""
         prefix = self._config.output.ai_comment_prefix
         comment_history = "\n".join(
@@ -70,8 +72,14 @@ class TaskProcessor:
             f"Описание: {task.description or ''}\n\n"
             f"История комментариев:\n{comment_history}\n"
         )
-        logger.info("Continuing task %s: %s", task.id, task.content)
+        if rename:
+            prompt += "\n" + self._build_rename_instruction(task.content)
+        logger.info("Continuing task %s: %s (rename=%s)", task.id, task.content, rename)
         return await self._run(prompt, task.id)
+
+    def _build_rename_instruction(self, current_name: str) -> str:
+        template = self._config.prompt.rename.instruction
+        return template.replace("{old_name}", current_name)
 
     async def _run(self, prompt: str, task_id: str) -> ProcessingState:
         logger.info("Prompt:\n%s", prompt)

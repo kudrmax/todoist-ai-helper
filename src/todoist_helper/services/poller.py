@@ -98,7 +98,8 @@ class Poller:
     async def _handle_new_task(self, task) -> None:
         labels = self._config.labels
         task_id = task.id
-        logger.info("New task found: %s (%s)", task.content, task_id)
+        rename = labels.rename in task.labels
+        logger.info("New task found: %s (%s) rename=%s", task.content, task_id, rename)
 
         try:
             self._client.set_task_label(task_id, labels.trigger, labels.processing)
@@ -110,7 +111,7 @@ class Poller:
         self._task_contexts[task_id] = ctx
 
         try:
-            result = await self._processor.process_task(task)
+            result = await self._processor.process_task(task, rename=rename)
             self._apply_result(task_id, result)
         except Exception:
             logger.exception("Error processing task %s", task_id)
@@ -119,6 +120,7 @@ class Poller:
     async def _handle_waiting_task(self, task) -> None:
         labels = self._config.labels
         task_id = task.id
+        rename = labels.rename in task.labels
         ai_prefix = self._config.output.ai_comment_prefix
 
         try:
@@ -157,7 +159,7 @@ class Poller:
         self._task_contexts[task_id] = ctx
 
         try:
-            result = await self._processor.continue_task(task, comments)
+            result = await self._processor.continue_task(task, comments, rename=rename)
             self._apply_result(task_id, result)
         except Exception:
             logger.exception("Error continuing task %s", task_id)
@@ -179,6 +181,7 @@ class Poller:
 
         if result == ProcessingState.DONE:
             self._client.set_task_label(task_id, labels.processing, labels.done)
+            self._remove_rename_label(task_id)
             ctx.state = ProcessingState.DONE
             logger.info("Task %s completed", task_id)
         elif result == ProcessingState.WAITING:
@@ -187,10 +190,21 @@ class Poller:
             logger.info("Task %s waiting for user reply", task_id)
         else:
             self._client.set_task_label(task_id, labels.processing, labels.done)
+            self._remove_rename_label(task_id)
             ctx.state = ProcessingState.DONE
 
         ctx.processing_started_at = None
         self._task_contexts[task_id] = ctx
+
+    def _remove_rename_label(self, task_id: str) -> None:
+        rename_label = self._config.labels.rename
+        try:
+            task = self._client.get_task(task_id)
+            if rename_label in task.labels:
+                new_labels = [l for l in task.labels if l != rename_label]
+                self._client.update_task_labels(task_id, new_labels)
+        except Exception:
+            logger.exception("Failed to remove rename label from task %s", task_id)
 
     def _set_error(self, task_id: str, message: str, current_label: str | None = None) -> None:
         labels = self._config.labels
@@ -199,6 +213,7 @@ class Poller:
         try:
             self._client.add_task_comment(task_id, f"{ai_prefix} Error: {message}")
             self._client.set_task_label(task_id, from_label, labels.error)
+            self._remove_rename_label(task_id)
         except Exception:
             logger.exception("Failed to set error state for task %s", task_id)
 

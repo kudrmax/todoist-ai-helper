@@ -98,6 +98,33 @@ def create_tools_server(client: TodoistClient):
             return {"content": [{"type": "text", "text": f"Error fetching {url}: {e}. Try WebSearch instead."}]}
 
     @tool(
+        "update_task_content",
+        "Rename a Todoist task by updating its title/content. "
+        "IMPORTANT: Before renaming, ALWAYS save the old task name in a comment using add_task_comment. "
+        "Only use this tool when the task has the @rename label.",
+        {"task_id": str, "new_content": str},
+    )
+    async def update_task_content(args: dict) -> dict:
+        task_id = args["task_id"]
+        new_content = args["new_content"]
+        logger.info("Renaming task %s to: %s", task_id, new_content)
+        client.update_task_content(task_id, new_content)
+        return {"content": [{"type": "text", "text": f"Task renamed to: {new_content}"}]}
+
+    @tool(
+        "create_subtask",
+        "Create a subtask under a Todoist task. Use this for task decomposition "
+        "when the parent task is too large (>30 min) and needs to be broken into concrete steps.",
+        {"parent_id": str, "content": str},
+    )
+    async def create_subtask(args: dict) -> dict:
+        parent_id = args["parent_id"]
+        content = args["content"]
+        logger.info("Creating subtask under %s: %s", parent_id, content)
+        subtask = client.add_subtask(parent_id, content)
+        return {"content": [{"type": "text", "text": f"Subtask created (id: {subtask.id}): {content}"}]}
+
+    @tool(
         "signal_completion",
         "Signal that task processing is complete. Status must be 'done' or 'waiting_for_reply'. "
         "Call this EXACTLY ONCE at the end of processing.",
@@ -119,6 +146,8 @@ def create_tools_server(client: TodoistClient):
             get_task_comments,
             get_task_details,
             web_fetch,
+            update_task_content,
+            create_subtask,
             signal_completion,
         ],
     )

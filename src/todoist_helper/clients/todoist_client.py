@@ -67,6 +67,14 @@ class TodoistClient:
     def update_task_labels(self, task_id: str, labels: list[str]):
         return self._api.update_task(task_id=task_id, labels=labels)
 
+    @_retry
+    def update_task_content(self, task_id: str, content: str):
+        return self._api.update_task(task_id=task_id, content=content)
+
+    @_retry
+    def add_subtask(self, parent_id: str, content: str):
+        return self._api.add_task(content=content, parent_id=parent_id)
+
     def set_task_label(self, task_id: str, old_label: str | None, new_label: str):
         """Replace old_label with new_label on a task, preserving other labels."""
         task = self.get_task(task_id)

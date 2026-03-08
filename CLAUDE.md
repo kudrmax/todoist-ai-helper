@@ -49,11 +49,13 @@ src/todoist_helper/
                      → @ai-error
 ```
 
+**Modifier label:** `@rename` — работает только в связке с `@ai`. Если у задачи оба тега, Claude дополнительно переименовывает задачу по критериям Дорофеева (сохраняя старое название в комментарии) и при необходимости создаёт подзадачи. Тег `@rename` снимается при завершении (DONE/ERROR), но сохраняется при WAITING.
+
 **Layers:**
 
 - **`clients/`** — thin wrappers around external SDKs. `TodoistClient` adds retry/backoff over `todoist-api-python`. `ClaudeClient` wraps `ClaudeSDKClient` with timeout handling, message logging, and permission callback factory.
 - **`services/`** — business logic. `TaskProcessor` builds prompts, manages tool permissions (from config), runs Claude, extracts signals. `Poller` runs the async polling loop, manages label transitions, handles timeouts.
-- **`tools.py`** — 5 MCP tools exposed to Claude via `@tool` + `create_sdk_mcp_server`
+- **`tools.py`** — 7 MCP tools exposed to Claude via `@tool` + `create_sdk_mcp_server`
 - **`prompts.py`** — builds Russian system prompt using config values
 - **`config.py`** — loads `.env` (secrets) + `config.yaml` (behavior) into typed dataclasses
 

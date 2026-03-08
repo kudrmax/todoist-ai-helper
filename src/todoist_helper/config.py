@@ -23,6 +23,7 @@ class LabelsConfig:
     waiting: str = "ai-waiting"
     done: str = "ai-done"
     error: str = "ai-error"
+    rename: str = "rename"
 
 
 @dataclass
@@ -61,12 +62,18 @@ class TaskTypeConfig:
 
 
 @dataclass
+class RenameConfig:
+    instruction: str = ""
+
+
+@dataclass
 class PromptConfig:
     role: str = "Ты — AI-ассистент для предобработки задач в Todoist."
     response_format: list[str] = field(default_factory=list)
     task_types: list[TaskTypeConfig] = field(default_factory=list)
     error_handling: str = ""
     constraints: list[str] = field(default_factory=list)
+    rename: RenameConfig = field(default_factory=RenameConfig)
 
 
 @dataclass
@@ -118,6 +125,7 @@ def load_config(config_path: str | Path | None = None) -> Config:
         waiting=labels_raw.get("waiting", "ai-waiting"),
         done=labels_raw.get("done", "ai-done"),
         error=labels_raw.get("error", "ai-error"),
+        rename=labels_raw.get("rename", "rename"),
     )
 
     claude_raw = raw.get("claude", {})
@@ -148,6 +156,11 @@ def load_config(config_path: str | Path | None = None) -> Config:
     )
 
     prompt_raw = raw.get("prompt", {})
+    rename_raw = prompt_raw.get("rename", {})
+    rename_config = RenameConfig(
+        instruction=rename_raw.get("instruction", ""),
+    )
+
     prompt = PromptConfig(
         role=prompt_raw.get("role", "Ты — AI-ассистент для предобработки задач в Todoist."),
         response_format=prompt_raw.get("response_format", []),
@@ -162,6 +175,7 @@ def load_config(config_path: str | Path | None = None) -> Config:
         ],
         error_handling=prompt_raw.get("error_handling", ""),
         constraints=prompt_raw.get("constraints", []),
+        rename=rename_config,
     )
 
     marketplaces = [
