@@ -57,6 +57,16 @@ class TaskTypeConfig:
     name: str
     instructions: str
     keywords: list[str] = field(default_factory=list)
+    template: str = ""
+
+
+@dataclass
+class PromptConfig:
+    role: str = "Ты — AI-ассистент для предобработки задач в Todoist."
+    response_format: list[str] = field(default_factory=list)
+    task_types: list[TaskTypeConfig] = field(default_factory=list)
+    error_handling: str = ""
+    constraints: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -73,6 +83,7 @@ class Config:
     claude: ClaudeConfig = field(default_factory=ClaudeConfig)
     tools: ToolsConfig = field(default_factory=ToolsConfig)
     output: OutputConfig = field(default_factory=OutputConfig)
+    prompt: PromptConfig = field(default_factory=PromptConfig)
     marketplaces: list[Marketplace] = field(default_factory=list)
 
 
@@ -136,6 +147,23 @@ def load_config(config_path: str | Path | None = None) -> Config:
         language=output_raw.get("language", "ru"),
     )
 
+    prompt_raw = raw.get("prompt", {})
+    prompt = PromptConfig(
+        role=prompt_raw.get("role", "Ты — AI-ассистент для предобработки задач в Todoist."),
+        response_format=prompt_raw.get("response_format", []),
+        task_types=[
+            TaskTypeConfig(
+                name=t["name"],
+                instructions=t.get("instructions", ""),
+                keywords=t.get("keywords", []),
+                template=t.get("template", ""),
+            )
+            for t in prompt_raw.get("task_types", [])
+        ],
+        error_handling=prompt_raw.get("error_handling", ""),
+        constraints=prompt_raw.get("constraints", []),
+    )
+
     marketplaces = [
         Marketplace(name=m["name"], search_url=m["search_url"])
         for m in raw.get("marketplaces", [])
@@ -148,5 +176,6 @@ def load_config(config_path: str | Path | None = None) -> Config:
         claude=claude,
         tools=tools,
         output=output,
+        prompt=prompt,
         marketplaces=marketplaces,
     )
