@@ -108,5 +108,5 @@ class TaskProcessor:
                             return ProcessingState.DONE
                         elif status == "waiting_for_reply":
                             return ProcessingState.WAITING
-        logger.warning("No signal_completion found, defaulting to DONE")
-        return ProcessingState.DONE
+        logger.warning("No signal_completion found, defaulting to ERROR")
+        return ProcessingState.ERROR

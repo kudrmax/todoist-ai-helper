@@ -3,7 +3,7 @@ PYTHON := $(VENV)/bin/python3
 PID    := .todoist-helper.pid
 LOG    := todoist-helper.log
 
-.PHONY: setup start stop restart status logs logs-follow help
+.PHONY: setup start stop restart debug status logs logs-follow help
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -32,6 +32,14 @@ stop: ## Stop service
 	fi
 
 restart: stop start ## Restart service
+
+debug: restart ## Restart and follow logs
+	@echo ""
+	@echo "⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️"
+	@echo "  УБЕДИТЕСЬ ЧТО ВЫ ТОЧНО ВКЛЮЧИЛИ VPN"
+	@echo "⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️⚠️"
+	@echo ""
+	@tail -f $(LOG)
 
 status: ## Check if running
 	@if [ -f $(PID) ] && kill -0 $$(cat $(PID)) 2>/dev/null; then \
