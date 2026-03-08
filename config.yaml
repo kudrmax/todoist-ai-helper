@@ -18,12 +18,12 @@ claude:
 tools:
   allowed_builtin:
     - "WebSearch"
-    - "WebFetch"
   todoist_tools:
     - "add_task_comment"
     - "get_task_comments"
     - "get_task_details"
     - "signal_completion"
+    - "web_fetch"
   tool_prefix: "mcp__todoist__"
 
 output:
@@ -126,8 +126,8 @@ prompt:
 
   # Правила обработки ошибок
   error_handling: |
-    - Если WebFetch вернул ошибку (блокировка, таймаут, ошибка статуса) — **не останавливайся**. Попробуй другой источник или используй WebSearch вместо WebFetch.
-    - **Никогда не делай несколько WebFetch параллельно** — вызывай их строго по одному.
+    - web_fetch имеет таймаут 15 секунд. Если страница не загрузилась — используй WebSearch.
+    - **Никогда не делай несколько web_fetch параллельно** — вызывай их строго по одному.
     - WebSearch можно вызывать параллельно — это безопасно.
     - Если не получается получить данные с конкретного сайта, ищи информацию из других источников.
 

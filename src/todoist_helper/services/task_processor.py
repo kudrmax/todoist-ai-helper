@@ -15,6 +15,15 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _safe_comment_content(comment: object) -> str:
+    """Safely extract comment content as a string."""
+    try:
+        content = comment.content
+        return content if isinstance(content, str) else str(content)
+    except Exception:
+        return ""
+
+
 class TaskProcessor:
     """Processes Todoist tasks using Claude."""
 
@@ -50,7 +59,7 @@ class TaskProcessor:
         """Continue processing a task after user reply."""
         prefix = self._config.output.ai_comment_prefix
         comment_history = "\n".join(
-            f"- {prefix + ' ' if c.content.startswith(prefix) else ''}{c.content}"
+            f"- {prefix + ' ' if _safe_comment_content(c).startswith(prefix) else ''}{_safe_comment_content(c)}"
             for c in comments
         )
 

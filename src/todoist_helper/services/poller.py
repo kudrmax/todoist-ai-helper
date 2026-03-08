@@ -15,6 +15,15 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _safe_comment_content(comment: object) -> str:
+    """Safely extract comment content as a string."""
+    try:
+        content = comment.content
+        return content if isinstance(content, str) else str(content)
+    except Exception:
+        return ""
+
+
 class Poller:
     def __init__(self, config: Config, client: TodoistClient, processor: TaskProcessor) -> None:
         self._config = config
@@ -59,13 +68,25 @@ class Poller:
         processing_tasks = self._fetch_tasks(labels.processing)
 
         for task in trigger_tasks:
-            await self._handle_new_task(task)
+            try:
+                await self._handle_new_task(task)
+            except Exception:
+                logger.exception("Unhandled error processing new task %s", task.id)
+                self._set_error(task.id, "Unexpected error", current_label=labels.trigger)
 
         for task in waiting_tasks:
-            await self._handle_waiting_task(task)
+            try:
+                await self._handle_waiting_task(task)
+            except Exception:
+                logger.exception("Unhandled error processing waiting task %s", task.id)
+                self._set_error(task.id, "Unexpected error", current_label=labels.waiting)
 
         for task in processing_tasks:
-            self._handle_stale_processing(task)
+            try:
+                self._handle_stale_processing(task)
+            except Exception:
+                logger.exception("Unhandled error checking stale task %s", task.id)
+                self._set_error(task.id, "Unexpected error", current_label=labels.processing)
 
     def _fetch_tasks(self, label: str) -> list:
         try:
@@ -108,14 +129,14 @@ class Poller:
 
         last_ai_idx = -1
         for i, c in enumerate(comments):
-            if c.content.startswith(ai_prefix):
+            if _safe_comment_content(c).startswith(ai_prefix):
                 last_ai_idx = i
 
         if last_ai_idx == -1:
             return
 
         user_replied = any(
-            not c.content.startswith(ai_prefix)
+            not _safe_comment_content(c).startswith(ai_prefix)
             for c in comments[last_ai_idx + 1:]
         )
 
@@ -171,12 +192,13 @@ class Poller:
         ctx.processing_started_at = None
         self._task_contexts[task_id] = ctx
 
-    def _set_error(self, task_id: str, message: str) -> None:
+    def _set_error(self, task_id: str, message: str, current_label: str | None = None) -> None:
         labels = self._config.labels
         ai_prefix = self._config.output.ai_comment_prefix
+        from_label = current_label or labels.processing
         try:
             self._client.add_task_comment(task_id, f"{ai_prefix} Error: {message}")
-            self._client.set_task_label(task_id, labels.processing, labels.error)
+            self._client.set_task_label(task_id, from_label, labels.error)
         except Exception:
             logger.exception("Failed to set error state for task %s", task_id)
 

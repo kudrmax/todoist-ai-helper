@@ -39,7 +39,11 @@ def create_tools_server(client: TodoistClient):
             return {"content": [{"type": "text", "text": "No comments found."}]}
         lines = []
         for c in comments:
-            lines.append(f"[{c.id}] {c.posted_at}: {c.content}")
+            try:
+                content = c.content if isinstance(c.content, str) else str(c.content)
+                lines.append(f"[{c.id}] {c.posted_at}: {content}")
+            except Exception:
+                lines.append("[?] (unreadable comment)")
         return {"content": [{"type": "text", "text": "\n".join(lines)}]}
 
     @tool(
@@ -58,6 +62,40 @@ def create_tools_server(client: TodoistClient):
             f"Due: {task.due.string if task.due else '(none)'}"
         )
         return {"content": [{"type": "text", "text": info}]}
+
+    @tool(
+        "web_fetch",
+        "Fetch a web page and return its text content. Timeout is 15 seconds — "
+        "if the page doesn't load in time, use WebSearch instead.",
+        {"url": str},
+    )
+    async def web_fetch(args: dict) -> dict:
+        import asyncio
+        import re
+        import urllib.request
+
+        url = args["url"]
+        timeout = 15
+
+        def _fetch():
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "Mozilla/5.0 (compatible; TodoistHelper/1.0)"},
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read().decode("utf-8", errors="replace")
+
+        try:
+            html = await asyncio.to_thread(_fetch)
+            text = re.sub(r"<script[^>]*>.*?</script>", "", html, flags=re.DOTALL)
+            text = re.sub(r"<style[^>]*>.*?</style>", "", text, flags=re.DOTALL)
+            text = re.sub(r"<[^>]+>", " ", text)
+            text = re.sub(r"\s+", " ", text).strip()
+            if len(text) > 10000:
+                text = text[:10000] + "... (truncated)"
+            return {"content": [{"type": "text", "text": text}]}
+        except Exception as e:
+            return {"content": [{"type": "text", "text": f"Error fetching {url}: {e}. Try WebSearch instead."}]}
 
     @tool(
         "signal_completion",
@@ -80,6 +118,7 @@ def create_tools_server(client: TodoistClient):
             add_task_comment,
             get_task_comments,
             get_task_details,
+            web_fetch,
             signal_completion,
         ],
     )

@@ -34,13 +34,13 @@ class ClaudeConfig:
 
 @dataclass
 class ToolsConfig:
-    allowed_builtin: list[str] = field(default_factory=lambda: ["WebSearch", "WebFetch"])
+    allowed_builtin: list[str] = field(default_factory=lambda: ["WebSearch"])
     todoist_tools: list[str] = field(default_factory=lambda: [
-        "update_task_description",
         "add_task_comment",
         "get_task_comments",
         "get_task_details",
         "signal_completion",
+        "web_fetch",
     ])
     tool_prefix: str = "mcp__todoist__"
 
@@ -129,13 +129,13 @@ def load_config(config_path: str | Path | None = None) -> Config:
 
     tools_raw = raw.get("tools", {})
     tools = ToolsConfig(
-        allowed_builtin=tools_raw.get("allowed_builtin", ["WebSearch", "WebFetch"]),
+        allowed_builtin=tools_raw.get("allowed_builtin", ["WebSearch"]),
         todoist_tools=tools_raw.get("todoist_tools", [
-            "update_task_description",
             "add_task_comment",
             "get_task_comments",
             "get_task_details",
             "signal_completion",
+            "web_fetch",
         ]),
         tool_prefix=tools_raw.get("tool_prefix", "mcp__todoist__"),
     )
