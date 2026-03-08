@@ -54,7 +54,10 @@ class TodoistClient:
 
     @_retry
     def get_task_comments(self, task_id: str) -> list:
-        return self._api.get_comments(task_id=task_id)
+        comments = []
+        for page in self._api.get_comments(task_id=task_id):
+            comments.extend(page)
+        return comments
 
     @_retry
     def add_task_comment(self, task_id: str, content: str):
