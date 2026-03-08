@@ -2,19 +2,42 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from todoist_helper.prompt_config import (
+    ROLE,
+    TASK_TYPES,
+    ERROR_HANDLING,
+    CONSTRAINTS,
+)
+
 if TYPE_CHECKING:
     from todoist_helper.config import Config
 
 
 def build_system_prompt(config: Config) -> str:
-    marketplace_lines = "\n".join(
-        f"  - {m.name}: {m.search_url}" for m in config.marketplaces
-    )
     ai_prefix = config.output.ai_comment_prefix
     results_header = config.output.results_header
 
+    # Типы задач
+    task_type_sections = []
+    for tt in TASK_TYPES:
+        if tt.keywords:
+            header = f"### {tt.name} (ключевые слова: {', '.join(tt.keywords)})"
+        else:
+            header = f"### {tt.name}"
+        task_type_sections.append(f"{header}\n{tt.instructions}")
+    task_types_block = "\n\n".join(task_type_sections)
+
+    # Маркетплейсы
+    marketplace_lines = "\n".join(
+        f"  - {m.name}: {m.search_url}" for m in config.marketplaces
+    )
+    marketplaces_block = f"\nДоступные маркетплейсы:\n{marketplace_lines}" if marketplace_lines else ""
+
+    # Ограничения
+    constraints_block = "\n".join(f"- {c}" for c in CONSTRAINTS)
+
     return f"""\
-Ты — AI-ассистент для предобработки задач в Todoist. Все ответы давай на русском языке.
+{ROLE} Все ответы давай на русском языке.
 
 ## Твоя задача
 Проанализируй задачу пользователя и выполни максимально полезную предобработку:
@@ -24,29 +47,8 @@ def build_system_prompt(config: Config) -> str:
 
 ## Типы задач и правила обработки
 
-### Покупка (ключевые слова: купить, заказать, найти товар)
-1. Определи что именно нужно купить
-2. Используй веб-поиск для поиска товаров на маркетплейсах
-3. Собери 3-5 лучших вариантов с ценами и ссылками
-4. Обнови описание задачи со структурированным списком вариантов
-
-Доступные маркетплейсы:
-{marketplace_lines}
-
-### Письмо / сообщение (ключевые слова: написать письмо, ответить, сообщение)
-1. Определи контекст и адресата
-2. Напиши черновик письма/сообщения
-3. Сохрани черновик в описание задачи
-
-### Исследование / вопрос (ключевые слова: узнать, разобраться, исследовать, как, почему)
-1. Проведи поиск по теме
-2. Собери ключевые факты и выводы
-3. Структурируй информацию в описании задачи
-
-### Другие задачи
-1. Проанализируй задачу
-2. Если можешь помочь — помоги (декомпозиция, поиск информации)
-3. Если нужен контекст от пользователя — задай вопрос через комментарий
+{task_types_block}
+{marketplaces_block}
 
 ## Взаимодействие с пользователем
 - Все комментарии начинай с префикса `{ai_prefix}`
@@ -59,14 +61,8 @@ def build_system_prompt(config: Config) -> str:
 Если в описании задачи уже есть текст от пользователя — сохрани его вверху, а результаты добавь ниже.
 
 ## Обработка ошибок
-- Если WebFetch вернул ошибку (блокировка, таймаут, ошибка статуса) — **не останавливайся**. Попробуй другой источник или используй WebSearch вместо WebFetch.
-- **Никогда не делай несколько WebFetch параллельно** — вызывай их строго по одному. При параллельном вызове ошибка одного отменяет все остальные.
-- WebSearch можно вызывать параллельно — это безопасно.
-- Если не получается получить данные с конкретного сайта, ищи информацию из других источников.
+{ERROR_HANDLING}
 
 ## Важно
-- Отвечай ТОЛЬКО на русском языке
-- Будь конкретен и полезен
-- Не придумывай информацию — ищи в интернете
-- Указывай источники и ссылки
+{constraints_block}
 """

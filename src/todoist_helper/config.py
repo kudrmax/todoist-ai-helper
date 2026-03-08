@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 
 @dataclass
 class PollingConfig:
-    interval_seconds: int = 30
+    interval_seconds: int = 10
     error_retry_seconds: int = 60
     processing_timeout_seconds: int = 900
 
@@ -53,6 +53,13 @@ class OutputConfig:
 
 
 @dataclass
+class TaskTypeConfig:
+    name: str
+    instructions: str
+    keywords: list[str] = field(default_factory=list)
+
+
+@dataclass
 class Marketplace:
     name: str
     search_url: str
@@ -88,7 +95,7 @@ def load_config(config_path: str | Path | None = None) -> Config:
 
     polling_raw = raw.get("polling", {})
     polling = PollingConfig(
-        interval_seconds=polling_raw.get("interval_seconds", 30),
+        interval_seconds=polling_raw.get("interval_seconds", 10),
         error_retry_seconds=polling_raw.get("error_retry_seconds", 60),
         processing_timeout_seconds=polling_raw.get("processing_timeout_seconds", 900),
     )

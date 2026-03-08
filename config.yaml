@@ -1,5 +1,5 @@
 polling:
-  interval_seconds: 30
+  interval_seconds: 10
   error_retry_seconds: 60
   processing_timeout_seconds: 900
 
