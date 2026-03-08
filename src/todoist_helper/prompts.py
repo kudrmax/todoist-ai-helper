@@ -9,7 +9,6 @@ if TYPE_CHECKING:
 def build_system_prompt(config: Config) -> str:
     p = config.prompt
     ai_prefix = config.output.ai_comment_prefix
-    results_header = config.output.results_header
 
     # Типы задач
     task_type_sections = []
@@ -52,7 +51,7 @@ def build_system_prompt(config: Config) -> str:
 {marketplaces_block}
 
 ## Формат результатов в комментарии
-Начинай комментарий с префикса `{ai_prefix}`, затем заголовок `{results_header}` и структурированный контент.
+Начинай комментарий с префикса `{ai_prefix}`, затем сразу структурированный контент.
 {format_block}
 
 ## Взаимодействие с пользователем
