@@ -57,6 +57,31 @@ src/todoist_helper/
 - **`prompts.py`** — builds Russian system prompt using config values
 - **`config.py`** — loads `.env` (secrets) + `config.yaml` (behavior) into typed dataclasses
 
+## Runtime Behavior (KEEP UP TO DATE — update this section when changing polling/processing logic)
+
+### Polling Model
+
+Очереди нет. Poller — простой цикл опроса:
+
+1. Каждые `interval_seconds` запрашивает задачи из Todoist API
+2. Задачи с `@ai` обрабатываются **последовательно** (`for task in trigger_tasks` → `await process_task`)
+3. Каждый вызов `process_task` блокирующий — следующая задача ждёт завершения текущей
+
+Состояние задач: лейблы в Todoist + in-memory словарь `_task_contexts` (не персистентный).
+
+### Crash / Restart
+
+- **`@ai`** — подхватится заново, обработается повторно
+- **`@ai-processing`** — **зависнет навсегда**. `_handle_stale_processing` не сработает без `_task_contexts` в памяти (нет `processing_started_at`). Требует ручного вмешательства (сменить лейбл на `@ai` или `@ai-error`)
+- **`@ai-waiting`** — продолжит корректно работать после рестарта
+- **`@ai-done` / `@ai-error`** — уже завершены, ничего не произойдёт
+
+### Edit During Processing
+
+- `task.content` и `task.description` передаются в промпт один раз при вызове `process_task`. Изменения в Todoist **не подтянутся** в текущий запуск.
+- Claude может увидеть свежие данные, если обращается к Todoist через MCP-тулы (например, `get_task_comments`).
+- Удаление лейбла `@ai-processing` во время обработки не остановит процесс — `_apply_result` попытается сменить лейбл, что может привести к некорректному состоянию.
+
 ## Configuration
 
 - `.env` — `TODOIST_API_TOKEN` (required)

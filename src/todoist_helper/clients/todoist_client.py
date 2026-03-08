@@ -61,10 +61,6 @@ class TodoistClient:
         return self._api.add_comment(task_id=task_id, content=content)
 
     @_retry
-    def update_task_description(self, task_id: str, description: str):
-        return self._api.update_task(task_id=task_id, description=description)
-
-    @_retry
     def update_task_labels(self, task_id: str, labels: list[str]):
         return self._api.update_task(task_id=task_id, labels=labels)
 

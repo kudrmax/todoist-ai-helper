@@ -15,20 +15,9 @@ def create_tools_server(client: TodoistClient):
     """Create an in-process MCP server with Todoist tools."""
 
     @tool(
-        "update_task_description",
-        "Update the description of a Todoist task. Use this to save research results, drafts, or any processed information.",
-        {"task_id": str, "description": str},
-    )
-    async def update_task_description(args: dict) -> dict:
-        task_id = args["task_id"]
-        description = args["description"]
-        logger.info("Updating description for task %s", task_id)
-        client.update_task_description(task_id, description)
-        return {"content": [{"type": "text", "text": "Description updated successfully."}]}
-
-    @tool(
         "add_task_comment",
-        "Add a comment to a Todoist task. Use prefix [AI] for your comments. Use this to ask clarifying questions to the user.",
+        "Add a comment to a Todoist task. Use prefix [AI] for ALL your comments — both questions and results. "
+        "This is the ONLY way to communicate with the user. Never modify task description.",
         {"task_id": str, "content": str},
     )
     async def add_task_comment(args: dict) -> dict:
@@ -88,7 +77,6 @@ def create_tools_server(client: TodoistClient):
         name="todoist-tools",
         version="1.0.0",
         tools=[
-            update_task_description,
             add_task_comment,
             get_task_comments,
             get_task_details,
